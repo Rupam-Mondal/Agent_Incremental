@@ -7,15 +7,15 @@ from src.rag.Retrieval.retrieve import retrieve
 load_dotenv()
 
 DOC_TYPE = [
-    "hr_policy",
-    "it_sop"
+    "claim_purchase_policy",
+    "claim_policy"
 ]
 
 
 def ask_llm(question):
     llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")
     category_prompt = ChatPromptTemplate.from_template(
-        """Classify the question into one category only: hr_policy or it_sop.
+        """Classify the question into one category only: claim_purchase_policy or claim_policy.
 
 Question:
 {question}
@@ -25,7 +25,7 @@ Question:
     category = llm.invoke(category_message).text.strip().lower()
 
     if category not in DOC_TYPE:
-        return "I could not identify whether this question is about HR policy or IT SOP."
+        return "I could not identify which car policy applies to this question."
 
     documents = retrieve(question, category)
     context = ""
