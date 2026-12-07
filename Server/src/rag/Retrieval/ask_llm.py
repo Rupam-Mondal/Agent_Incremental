@@ -22,7 +22,7 @@ Question:
 """
     )
     category_message = category_prompt.format_messages(question=question)
-    category = llm.invoke(category_message).content.strip().lower()
+    category = llm.invoke(category_message).text.strip().lower()
 
     if category not in DOC_TYPE:
         return "I could not identify whether this question is about HR policy or IT SOP."
@@ -35,7 +35,7 @@ Question:
     print("\nRetrieved chunks:\n", context)
 
     prompt = ChatPromptTemplate.from_template(
-        """Answer only from the context. If the context is not enough, say that the context is insufficient.
+        """Answer only from the context. Say the context is insufficient only if none of the context answers the question.
 
 Context:
 {context}
@@ -46,7 +46,7 @@ Original question:
     )
     message = prompt.format_messages(context=context, question=question)
     response = llm.invoke(message)
-    answer = response.content
+    answer = response.text
 
     return answer
 
