@@ -1,0 +1,58 @@
+[
+  {
+    "id": "claim-reporting-window",
+    "question": "How long do I have to report accidental own damage?",
+    "expected_answer": "Notify the claims desk within 48 hours of the incident.",
+    "document_type": "claim_policy",
+    "expected_sources": [{"document_id": "CLAIM-POLICY", "page": 0}]
+  },
+  {
+    "id": "theft-reporting-window",
+    "question": "When must theft be reported to the insurer?",
+    "expected_answer": "Report theft to the insurer within 24 hours of discovering it, after immediately notifying police.",
+    "document_type": "claim_policy",
+    "expected_sources": [{"document_id": "CLAIM-POLICY", "page": 0}]
+  },
+  {
+    "id": "cashless-eligibility",
+    "question": "Where can I get cashless repair?",
+    "expected_answer": "Only at an AegisShield Authorised Network Workshop.",
+    "document_type": "claim_policy",
+    "expected_sources": [{"document_id": "CLAIM-POLICY", "page": 1}]
+  },
+  {
+    "id": "theft-settlement-sla",
+    "question": "What is the settlement SLA for a total theft claim?",
+    "expected_answer": "Within 30 days, subject to the listed documents and conditions.",
+    "document_type": "claim_policy",
+    "expected_sources": [{"document_id": "CLAIM-POLICY", "page": 2}]
+  },
+  {
+    "id": "comprehensive-coverage",
+    "question": "What does the comprehensive car insurance plan cover?",
+    "expected_answer": "Third-party liability and own damage from accidents, fire, theft, natural events, and transit damage.",
+    "document_type": "claim_purchase_policy",
+    "expected_sources": [{"document_id": "CLAIM-PURCHASE-POLICY", "page": 0}]
+  },
+  {
+    "id": "break-in-inspection",
+    "question": "When is a break-in video inspection required?",
+    "expected_answer": "When the previous policy has expired or lapsed for more than 24 hours.",
+    "document_type": "claim_purchase_policy",
+    "expected_sources": [{"document_id": "CLAIM-PURCHASE-POLICY", "page": 1}]
+  },
+  {
+    "id": "ncb-maximum",
+    "question": "What is the maximum no claim bonus discount?",
+    "expected_answer": "50 percent after five or more claim-free years.",
+    "document_type": "claim_purchase_policy",
+    "expected_sources": [{"document_id": "CLAIM-PURCHASE-POLICY", "page": 1}]
+  },
+  {
+    "id": "renewal-documents",
+    "question": "Which documents are mandatory for a policy renewal or rollover?",
+    "expected_answer": "Previous policy, RC, valid PUC certificate, and KYC proof.",
+    "document_type": "claim_purchase_policy",
+    "expected_sources": [{"document_id": "CLAIM-PURCHASE-POLICY", "page": 2}]
+  }
+]

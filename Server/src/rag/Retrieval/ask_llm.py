@@ -1,3 +1,5 @@
+import os
+
 from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -12,7 +14,9 @@ DOC_TYPE = [
 
 
 def ask_llm(question, filter="similarity"):
-    llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")
+    llm = ChatGoogleGenerativeAI(
+        model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    )
     category_prompt = ChatPromptTemplate.from_template(
         """Classify the question into one category only: claim_purchase_policy or claim_policy.
 
