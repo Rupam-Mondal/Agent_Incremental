@@ -9,3 +9,4 @@ chromadb
 pypdf 
 python-dotenv 
 pytest
+rank-bm25

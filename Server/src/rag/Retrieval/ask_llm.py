@@ -1,8 +1,7 @@
 from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
-
-from src.rag.Retrieval.retrieve import retrieve
+from src.rag.Retrieval.retrieve import hybrid_search, keyword_search, similarity_search
 
 load_dotenv()
 
@@ -12,7 +11,7 @@ DOC_TYPE = [
 ]
 
 
-def ask_llm(question):
+def ask_llm(question, filter="similarity"):
     llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")
     category_prompt = ChatPromptTemplate.from_template(
         """Classify the question into one category only: claim_purchase_policy or claim_policy.
@@ -27,7 +26,12 @@ Question:
     if category not in DOC_TYPE:
         return "I could not identify which car policy applies to this question."
 
-    documents = retrieve(question, category)
+    if filter == "keyword":
+        documents = keyword_search(question, category)
+    elif filter == "hybrid":
+        documents = hybrid_search(question, category)
+    else:
+        documents = similarity_search(question, category)
     context = ""
     for doc in documents:
         context += f"{doc.page_content}\n\n"
