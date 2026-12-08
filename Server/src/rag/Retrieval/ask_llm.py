@@ -51,7 +51,3 @@ Original question:
     return answer
 
 
-if __name__ == "__main__":
-    question = input("Ask a question: ")
-    answer = ask_llm(question)
-    print("\nAnswer:\n", answer)
