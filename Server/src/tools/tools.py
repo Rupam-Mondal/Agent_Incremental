@@ -1,0 +1,59 @@
+import json
+from pathlib import Path
+
+from langchain_core.tools import tool
+
+
+DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "rules"
+
+
+def _load_json(filename):
+    with (DATA_DIR / filename).open(encoding="utf-8") as file:
+        return json.load(file)
+
+
+@tool
+def calculate_repair_price(
+    damage_type: str,
+    vehicle_type: str = "sedan",
+    severity: str = "moderate",
+) -> str:
+    """Calculate an indicative repair price from damage, vehicle type, and severity.
+
+    Use this when a user asks the expected repair cost for a damage type. The available
+    damage types are front_bumper, rear_bumper, windscreen, rear_door, side_mirror,
+    front_fender, engine_failure, theft, and fire_damage. If the user does not specify
+    vehicle type or severity, use the default sedan and moderate values.
+    """
+    normalized_damage_type = damage_type.strip().lower().replace(" ", "_")
+    normalized_vehicle_type = vehicle_type.strip()
+    normalized_severity = severity.strip().lower()
+    print("Tool invoked: calculate_repair_price ")
+
+    rate_card = _load_json("rate_card.json")
+    damage_rate = rate_card["damage_types"][normalized_damage_type]
+    labour_rate = rate_card["labour_rate_per_hour"][normalized_vehicle_type]
+    severity_multiplier = rate_card["severity_multiplier"][normalized_severity]
+
+    parts_cost = sum(damage_rate["parts"].values())
+    labour_cost = damage_rate["labour_hours"] * labour_rate
+    subtotal = parts_cost + labour_cost
+    adjusted_cost = subtotal * severity_multiplier
+    tax_amount = adjusted_cost * rate_card["tax_rate"]
+    total_estimate = adjusted_cost + tax_amount
+
+    return json.dumps(
+        {
+            "currency": rate_card["currency"],
+            "damage_type": normalized_damage_type,
+            "vehicle_type": normalized_vehicle_type,
+            "severity": normalized_severity,
+            "parts_cost": round(parts_cost, 2),
+            "labour_cost": round(labour_cost, 2),
+            "subtotal": round(subtotal, 2),
+            "severity_multiplier": severity_multiplier,
+            "tax_amount": round(tax_amount, 2),
+            "estimated_repair_price": round(total_estimate, 2),
+            "note": rate_card["calculation_note"],
+        }
+    )
