@@ -3,6 +3,10 @@ from pydantic import BaseModel
 from typing import Literal
 
 from src.rag.Retrieval.ask_llm import ask_llm
+from src.config.db_config import Base, engine
+
+Base.metadata.create_all(bind=engine)
+
 
 
 app = FastAPI()

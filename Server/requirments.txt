@@ -10,3 +10,4 @@ pypdf
 python-dotenv 
 pytest
 rank-bm25
+sqlalchemy

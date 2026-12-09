@@ -4,3 +4,4 @@ db/
 test.py
 chroma_db
 __init__.py
+sql_db
