@@ -13,7 +13,7 @@ DOC_TYPE = [
 ]
 
 
-def ask_llm(question, filter="similarity"):
+def ask_llm(question, filter="similarity", chat_history=None):
     llm = ChatGoogleGenerativeAI(
         model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     )
@@ -43,16 +43,23 @@ Question:
     print("\nRetrieved chunks:\n", context)
 
     prompt = ChatPromptTemplate.from_template(
-        """Answer only from the context. Say the context is insufficient only if none of the context answers the question.
+        """Answer only from the context. Use the chat history to understand the conversation. Say the context is insufficient only if none of the context answers the question.
 
 Context:
 {context}
+
+Chat history:
+{chat_history}
 
 Original question:
 {question}
 """
     )
-    message = prompt.format_messages(context=context, question=question)
+    message = prompt.format_messages(
+        context=context,
+        chat_history="\n".join(chat_history or []),
+        question=question
+    )
     response = llm.invoke(message)
     answer = response.text
 
