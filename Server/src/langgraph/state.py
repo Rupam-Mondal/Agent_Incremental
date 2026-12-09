@@ -4,6 +4,7 @@ from typing import Any, TypedDict
 class ClaimState(TypedDict, total=False):
     claim_id: str
     claim_details: dict[str, Any]
+    validation_result: dict[str, Any]
     error: str
     policy_rules: list[dict[str, Any]]
     coverage_result: dict[str, Any]

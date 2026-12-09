@@ -26,3 +26,35 @@ def load_claim(state: ClaimState):
         }
     finally:
         db.close()
+
+
+def validate_claim(state: ClaimState):
+    claim = state.get("claim_details")
+    if not claim:
+        return {"error": "Claim details not found"}
+
+    required_fields = [
+        "claim_id",
+        "policy_number",
+        "incident_date",
+        "claim_status",
+        "vehicle_type",
+        "damage_type",
+        "severity",
+        "reported_description",
+        "estimated_damage_amount",
+        "assigned_team"
+    ]
+    missing_fields = [field for field in required_fields if not claim.get(field)]
+    invalid_fields = []
+
+    if claim.get("estimated_damage_amount", 0) <= 0:
+        invalid_fields.append("estimated_damage_amount")
+
+    return {
+        "validation_result": {
+            "is_valid": not missing_fields and not invalid_fields,
+            "missing_fields": missing_fields,
+            "invalid_fields": invalid_fields
+        }
+    }
