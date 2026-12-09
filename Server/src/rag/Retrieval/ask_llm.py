@@ -53,6 +53,10 @@ Chat history:
 
 Original question:
 {question}
+Rules:-
+Answer should be formal, do not start with:- based on provided context , from database what i have found.
+directly start with information.
+if someone ask normal greetings question answer that but if it is apart from greeting just reply:- I will not be able to answer this question <-- like this
 """
     )
     message = prompt.format_messages(
