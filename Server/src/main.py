@@ -10,7 +10,7 @@ from src.schemas.schema import User
 from src.memory.memory import append_question, get_chat
 from sqlalchemy.orm import Session
 from src.auth.auth import create_user
-from src.claim.claim import create_claim, get_claim_details
+from src.claim.claim import create_claim, get_claim_details , get_all_claims
 
 
 Base.metadata.create_all(bind=engine)
@@ -114,6 +114,20 @@ def get_claim(claim_id: str, db: Session = Depends(get_db)):
             "estimated_damage_amount": claim.estimated_damage_amount,
             "assigned_team": claim.assigned_team
         }
+    }
+
+@app.get("/claim/all")
+def fetch_claims(db: Session = Depends(get_db)):
+    data = get_all_claims(db)
+    if not data:
+        return {
+            "message":"There are no claims, registered in database",
+            "success":False
+        }
+    return {
+        "message":"Claims are fetched successfully",
+        "success":True,
+        "data":data
     }
 
 @app.post("/process/claim/{claim_id}")

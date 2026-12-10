@@ -13,3 +13,7 @@ def create_claim(db: Session, claim_data: dict):
 
 def get_claim_details(db: Session, claim_id: str):
     return db.get(Claim, claim_id)
+
+def get_all_claims(db: Session):
+    claims = db.query(Claim).all()
+    return claims
