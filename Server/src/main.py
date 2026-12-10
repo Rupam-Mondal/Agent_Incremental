@@ -116,4 +116,8 @@ def get_claim(claim_id: str, db: Session = Depends(get_db)):
         }
     }
 
+@app.post("/process/claim/{claim_id}")
+def process_claim(claim_id):
+    pass
+
 

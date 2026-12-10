@@ -58,3 +58,19 @@ def validate_claim(state: ClaimState):
             "invalid_fields": invalid_fields
         }
     }
+
+def fetch_policy_and_rules():
+    pass
+
+
+def evalute_coverage():
+    pass
+
+def assess_risk_and_fraud():
+    pass
+
+def generate_recommendation():
+    pass
+
+def human_review_interrupt():
+    pass
