@@ -1,4 +1,6 @@
 langchain 
+langgraph
+langgraph-checkpoint-sqlite
 langchain-core 
 langchain-community 
 langchain-text-splitters 

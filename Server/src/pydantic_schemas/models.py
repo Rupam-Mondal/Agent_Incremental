@@ -24,3 +24,9 @@ class ClaimRequest(BaseModel):
     reported_description: str
     estimated_damage_amount: float
     assigned_team: str
+
+
+class AdminDecisionRequest(BaseModel):
+    decision: Literal["approve", "reject"]
+    reviewer_id: str = "admin"
+    reviewer_note: str = ""

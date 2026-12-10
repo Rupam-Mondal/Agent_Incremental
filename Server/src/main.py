@@ -10,8 +10,10 @@ from src.schemas.schema import User
 from src.memory.memory import append_question, get_chat
 from sqlalchemy.orm import Session
 from src.auth.auth import create_user
-from src.claim.claim import create_claim, get_claim_details , get_all_claims
-from src.pydantic_schemas.models import ChatRequest , ClaimRequest , UserRequest
+from src.claim.claim import create_claim, get_claim_details , get_all_claims, save_claim_review
+from src.pydantic_schemas.models import ChatRequest , ClaimRequest , UserRequest, AdminDecisionRequest
+from src.langgraph.graph import graph
+from langgraph.types import Command
 
 
 Base.metadata.create_all(bind=engine)
@@ -19,6 +21,23 @@ Base.metadata.create_all(bind=engine)
 
 
 app = FastAPI()
+
+
+def get_claim_thread_config(claim_id: str):
+    return {"configurable": {"thread_id": f"claim:{claim_id}"}}
+
+
+def get_review_payload(state: dict):
+    return {
+        "claim_id": state.get("claim_id"),
+        "claim_details": state.get("claim_details"),
+        "coverage_result": state.get("coverage_result"),
+        "risk_flags": state.get("risk_flags", []),
+        "agent_recommendation": state.get("agent_recommendation"),
+        "agent_reason": state.get("agent_reason"),
+        "agent_confidence": state.get("agent_confidence"),
+        "allowed_decisions": ["approve", "reject"],
+    }
 
 
 # class ChatRequest(BaseModel):
@@ -132,7 +151,87 @@ def fetch_claims(db: Session = Depends(get_db)):
     }
 
 @app.post("/process/claim/{claim_id}")
-def process_claim(claim_id):
-    pass
+def process_claim(claim_id, db: Session = Depends(get_db)):
+    if not get_claim_details(db, claim_id):
+        raise HTTPException(status_code=404, detail="Claim not found")
+
+    config = get_claim_thread_config(claim_id)
+    saved_state = graph.get_state(config)
+
+    if saved_state.values:
+        if saved_state.next:
+            return {
+                "success": True,
+                "status": "pending_admin_approval",
+                "data": get_review_payload(saved_state.values),
+            }
+        if saved_state.values.get("final_decision"):
+            return {
+                "success": True,
+                "status": "completed",
+                "data": saved_state.values,
+            }
+
+    graph.invoke({"claim_id": claim_id}, config)
+    saved_state = graph.get_state(config)
+
+    if saved_state.values.get("error"):
+        raise HTTPException(status_code=404, detail=saved_state.values["error"])
+
+    return {
+        "success": True,
+        "status": "pending_admin_approval",
+        "data": get_review_payload(saved_state.values),
+    }
+
+
+@app.post("/admin/claim/{claim_id}")
+def admin_claim_decision(
+    claim_id: str,
+    request: AdminDecisionRequest,
+    db: Session = Depends(get_db),
+):
+    config = get_claim_thread_config(claim_id)
+    saved_state = graph.get_state(config)
+
+    if not saved_state.values:
+        raise HTTPException(status_code=404, detail="Claim workflow was not started")
+
+    if saved_state.values.get("final_decision"):
+        raise HTTPException(status_code=409, detail="Claim already has an admin decision")
+
+    if not saved_state.next:
+        raise HTTPException(status_code=400, detail="Claim workflow is not waiting for admin approval")
+
+    graph.invoke(Command(resume=request.model_dump()), config)
+    final_state = graph.get_state(config).values
+
+    if final_state.get("error"):
+        raise HTTPException(status_code=400, detail=final_state["error"])
+
+    review = save_claim_review(
+        db,
+        {
+            "claim_id": claim_id,
+            "agent_recommendation": final_state["agent_recommendation"],
+            "agent_reason": final_state["agent_reason"],
+            "agent_confidence": final_state["agent_confidence"],
+            "final_decision": final_state["final_decision"],
+            "reviewer_id": final_state["reviewer_id"],
+            "reviewer_note": final_state["reviewer_note"],
+        },
+    )
+
+    return {
+        "success": True,
+        "status": "completed",
+        "data": {
+            "claim_id": review.claim_id,
+            "final_decision": review.final_decision,
+            "reviewer_id": review.reviewer_id,
+            "reviewer_note": review.reviewer_note,
+            "reviewed_at": review.reviewed_at,
+        },
+    }
 
 

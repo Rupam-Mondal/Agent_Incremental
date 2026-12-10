@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import Date, Float, String, JSON
 from sqlalchemy.ext.mutable import MutableList
@@ -27,3 +27,16 @@ class Claim(Base):
     reported_description: Mapped[str] = mapped_column(String)
     estimated_damage_amount: Mapped[float] = mapped_column(Float)
     assigned_team: Mapped[str] = mapped_column(String(100))
+
+
+class ClaimReview(Base):
+    __tablename__ = "claim_reviews"
+
+    claim_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    agent_recommendation: Mapped[str] = mapped_column(String(50))
+    agent_reason: Mapped[str] = mapped_column(String)
+    agent_confidence: Mapped[float] = mapped_column(Float)
+    final_decision: Mapped[str] = mapped_column(String(50))
+    reviewer_id: Mapped[str] = mapped_column(String(100))
+    reviewer_note: Mapped[str] = mapped_column(String, default="")
+    reviewed_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)

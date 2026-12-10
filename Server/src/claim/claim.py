@@ -1,6 +1,8 @@
 from sqlalchemy.orm import Session
 
-from src.schemas.schema import Claim
+from datetime import datetime
+
+from src.schemas.schema import Claim, ClaimReview
 
 
 def create_claim(db: Session, claim_data: dict):
@@ -17,3 +19,27 @@ def get_claim_details(db: Session, claim_id: str):
 def get_all_claims(db: Session):
     claims = db.query(Claim).all()
     return claims
+
+
+def get_claim_review(db: Session, claim_id: str):
+    return db.get(ClaimReview, claim_id)
+
+
+def save_claim_review(db: Session, review_data: dict):
+    review = db.get(ClaimReview, review_data["claim_id"])
+
+    if not review:
+        review = ClaimReview(**review_data)
+        db.add(review)
+    else:
+        for key, value in review_data.items():
+            setattr(review, key, value)
+        review.reviewed_at = datetime.utcnow()
+
+    claim = db.get(Claim, review_data["claim_id"])
+    if claim:
+        claim.claim_status = review_data["final_decision"]
+
+    db.commit()
+    db.refresh(review)
+    return review

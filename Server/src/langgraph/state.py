@@ -6,9 +6,11 @@ class ClaimState(TypedDict, total=False):
     claim_details: dict[str, Any]
     validation_result: dict[str, Any]
     error: str
+    policy_details: dict[str, Any]
     policy_rules: list[dict[str, Any]]
     coverage_result: dict[str, Any]
     risk_flags: list[str]
+    risk_result: dict[str, Any]
     agent_recommendation: str
     agent_reason: str
     agent_confidence: float
