@@ -17,8 +17,9 @@ def ask_llm(question, filter="similarity", chat_history=None):
     llm_with_tools = llm.bind_tools([calculate_repair_price])
     document_types = get_document_types()
     category_prompt = ChatPromptTemplate.from_template(
-        """Classify the question into one category only from this list: {document_types}.
-Return only the category name, with no explanation.
+        """Choose the document category most likely to answer the current message: {document_types}.
+For a greeting, small talk, or a message that needs no documents, return none.
+Return only the category name or none.
 
 Question:
 {question}
@@ -45,21 +46,26 @@ Question:
     print("\nRetrieved chunks:\n", context)
 
     prompt = ChatPromptTemplate.from_template(
-        """Answer using the context and any available tools. Use the chat history to understand the conversation.
+        """Answer the current message first. A greeting needs only a brief greeting in return.
+If the user refers back to something, use the closest relevant earlier message to identify the subject.
+Carry forward details the user supplied, such as their vehicle type. Treat earlier questions as conversation history, never as evidence of policy terms.
 
-If the user asks for a repair price, repair cost, estimate, or expected repair amount, you must call the calculate_repair_price tool before answering. Do this even when the context is empty. Do not say the context is insufficient for a repair-cost question when that tool can calculate the amount.
+Read the retrieved passages for the specific issue the user is asking about. Combine details that apply to the same situation.
+Keep each limit, exception, or condition attached to the rule it qualifies. Leave out passages about other situations.
+Lead with the answer in plain language, then explain what it means for the user. Add a short example or steps when they make a difficult point clearer.
+Use your own wording and reasoning. Any example you introduce should be clearly hypothetical. Ground claims about coverage, prices, percentages, and procedures in the passages or an applicable tool result.
 
-For questions that do not need a tool, say the context is insufficient only if none of the context answers the question.
+Use a tool when its description fits the request. If a missing user detail would change the answer, ask one focused question.
+If the evidence answers only part of the question, explain that part and identify the gap. A repair estimate, for example, cannot establish a policy premium.
 
-Context:
+Retrieved passages:
 {context}
 
-Chat history:
+Earlier user messages:
 {chat_history}
 
-Original question:
+Current user message:
 {question}
-in response do not start like this:- Based on given context , start directly by giving info about the question
 """
     )
     message = prompt.format_messages(
