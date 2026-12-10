@@ -11,6 +11,7 @@ from src.memory.memory import append_question, get_chat
 from sqlalchemy.orm import Session
 from src.auth.auth import create_user
 from src.claim.claim import create_claim, get_claim_details , get_all_claims
+from src.pydantic_schemas.models import ChatRequest , ClaimRequest , UserRequest
 
 
 Base.metadata.create_all(bind=engine)
@@ -20,26 +21,26 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI()
 
 
-class ChatRequest(BaseModel):
-    user_id: str
-    question: str
-    filter: Literal["similarity", "keyword", "hybrid"] = "similarity"
+# class ChatRequest(BaseModel):
+#     user_id: str
+#     question: str
+#     filter: Literal["similarity", "keyword", "hybrid"] = "similarity"
 
-class UserRequest(BaseModel):
-    user_id: str
+# class UserRequest(BaseModel):
+#     user_id: str
 
 
-class ClaimRequest(BaseModel):
-    claim_id: str
-    policy_number: str
-    incident_date: date
-    claim_status: str
-    vehicle_type: str
-    damage_type: str
-    severity: str
-    reported_description: str
-    estimated_damage_amount: float
-    assigned_team: str
+# class ClaimRequest(BaseModel):
+#     claim_id: str
+#     policy_number: str
+#     incident_date: date
+#     claim_status: str
+#     vehicle_type: str
+#     damage_type: str
+#     severity: str
+#     reported_description: str
+#     estimated_damage_amount: float
+#     assigned_team: str
 
 
 @app.post("/chat")
