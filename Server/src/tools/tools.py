@@ -22,12 +22,19 @@ def calculate_repair_price(
 
     Use this when a user asks the expected repair cost for a damage type. The available
     damage types are front_bumper, rear_bumper, windscreen, rear_door, side_mirror,
-    front_fender, engine_failure, theft, and fire_damage. If the user does not specify
-    vehicle type or severity, use the default sedan and moderate values.
+    front_fender, engine_failure, theft, and fire_damage. Severity can be minor,
+    moderate, or major. High or severe damage means major. If the user does not
+    specify vehicle type or severity, use the default sedan and moderate values.
     """
     normalized_damage_type = damage_type.strip().lower().replace(" ", "_")
     normalized_vehicle_type = vehicle_type.strip()
     normalized_severity = severity.strip().lower()
+    normalized_severity = {
+        "high": "major",
+        "severe": "major",
+        "low": "minor",
+        "medium": "moderate",
+    }.get(normalized_severity, normalized_severity)
     print("Tool invoked: calculate_repair_price ")
 
     rate_card = _load_json("rate_card.json")
