@@ -61,7 +61,7 @@ If the evidence answers only part of the question, explain that part and identif
 Retrieved passages:
 {context}
 
-Earlier user messages:
+Earlier conversation:
 {chat_history}
 
 Current user message:

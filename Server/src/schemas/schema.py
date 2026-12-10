@@ -11,7 +11,7 @@ class User(Base):
     __tablename__ = "users"
 
     user_id: Mapped[str] = mapped_column(String(100), primary_key=True)
-    chat: Mapped[list[str]] = mapped_column(MutableList.as_mutable(JSON), default=list)
+    chat: Mapped[list[dict[str, str] | str]] = mapped_column(MutableList.as_mutable(JSON), default=list)
 
 
 class Claim(Base):

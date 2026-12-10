@@ -7,7 +7,7 @@ from typing import Literal
 from src.rag.Retrieval.ask_llm import ask_llm
 from src.config.db_config import Base, engine , get_db
 from src.schemas.schema import User
-from src.memory.memory import append_question, get_chat
+from src.memory.memory import append_exchange, get_chat
 from sqlalchemy.orm import Session
 from src.auth.auth import create_user
 from src.claim.claim import create_claim, get_claim_details , get_all_claims, save_claim_review
@@ -70,7 +70,8 @@ def chat(request: ChatRequest):
             return {"success": False, "data": "User not found"}
 
         response = ask_llm(request.question, request.filter, chat_history)
-        append_question(request.user_id, request.question)
+        if not append_exchange(request.user_id, request.question, response):
+            return {"success": False, "data": "User not found"}
         return {"success": True, "data": response}
     except Exception as error:
         return {"success": False, "data": str(error)}
