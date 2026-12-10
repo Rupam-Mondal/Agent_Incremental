@@ -31,6 +31,10 @@ h3 { font-weight: 600 !important; letter-spacing: -.02em; }
 [data-testid="stBaseButton-primaryFormSubmit"] { color: #102823; font-weight: 650; }
 .st-key-review_decision { border-left: 3px solid #a9d7cb !important; }
 [data-testid="stChatMessage"] { border-radius: 12px; }
+.st-key-chat_transcript,
+[data-testid="stLayoutWrapper"]:has(> .st-key-chat_transcript) {
+    max-height: max(5rem, calc(100dvh - 21rem));
+}
 [data-testid="stChatMessage"] [data-testid^="stChatMessageAvatar"] { display: none; }
 [data-testid="stChatMessage"][aria-label="Chat message from assistant"] {
     border-left: 2px solid #86b9aa;

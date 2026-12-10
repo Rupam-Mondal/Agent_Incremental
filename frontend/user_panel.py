@@ -98,16 +98,19 @@ def render_chat(user_id: str):
         ) or "similarity"
 
     with st.container(border=True):
-        if not messages:
+        conversation = st.container(key="chat_transcript", height=440, border=False, autoscroll=True)
+        prompt = st.chat_input("Ask a question about your policy", max_chars=4000)
+
+    with conversation:
+        question = prompt.strip() if prompt else ""
+        if not messages and not question:
             st.subheader("How can we help?")
             st.write("Ask about coverage, claim documents, or an estimated repair cost.")
         for role, message in messages:
             with st.chat_message(role):
                 st.markdown(message)
 
-        prompt = st.chat_input("Ask a question about your policy", max_chars=4000)
-        if prompt and prompt.strip():
-            question = prompt.strip()
+        if question:
             with st.chat_message("user"):
                 st.markdown(question)
             try:
