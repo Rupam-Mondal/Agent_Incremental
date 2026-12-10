@@ -41,7 +41,10 @@ Question:
             documents = similarity_search(question, category)
     context = ""
     for doc in documents:
-        context += f"{doc.page_content}\n\n"
+        source_pdf = doc.metadata.get("source_pdf") or doc.metadata.get("document_id", "Unknown")
+        page = doc.metadata.get("page")
+        page_label = f", page {page + 1}" if isinstance(page, int) else ""
+        context += f"Source PDF: {source_pdf}{page_label}\n{doc.page_content}\n\n"
 
     print("\nRetrieved chunks:\n", context)
 
@@ -51,6 +54,7 @@ If the user refers back to something, use the closest relevant earlier message t
 Carry forward details the user supplied, such as their vehicle type. Treat earlier questions as conversation history, never as evidence of policy terms.
 
 Read the retrieved passages for the specific issue the user is asking about. Combine details that apply to the same situation.
+Each passage includes its source PDF. Use that source when the user asks which policy or document applies. Mention the PDF filename exactly when it is relevant, and do not invent a policy name that is absent from the source metadata.
 Keep each limit, exception, or condition attached to the rule it qualifies. Leave out passages about other situations.
 Lead with the answer in plain language, then explain what it means for the user. Add a short example or steps when they make a difficult point clearer.
 Use your own wording and reasoning. Any example you introduce should be clearly hypothetical. Ground claims about coverage, prices, percentages, and procedures in the passages or an applicable tool result.

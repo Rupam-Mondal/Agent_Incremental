@@ -24,6 +24,7 @@ def load_document():
         for document in pdf_documents:
             document.metadata["document_type"] = document_type
             document.metadata["document_id"] = pdf_path.stem.upper()
+            document.metadata["source_pdf"] = pdf_path.name
 
         documents.extend(pdf_documents)
 
