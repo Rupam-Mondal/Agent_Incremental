@@ -18,6 +18,7 @@ class Claim(Base):
     __tablename__ = "claims"
 
     claim_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(100), nullable=False)
     policy_number: Mapped[str] = mapped_column(String(100))
     incident_date: Mapped[date] = mapped_column(Date)
     claim_status: Mapped[str] = mapped_column(String(100))

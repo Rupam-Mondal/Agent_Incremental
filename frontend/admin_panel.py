@@ -54,6 +54,7 @@ def render_admin():
             identity.markdown("**Claim ID**")
             identity.text(claim_id)
             identity.caption(f"Policy {claim['policy_number']}")
+            identity.caption(f"User {claim.get('user_id', '—')}")
             incident.text(label(claim["damage_type"]))
             incident.caption(f"{claim['incident_date']} · {label(claim['severity'])} severity")
             review.caption(state)

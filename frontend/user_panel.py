@@ -129,6 +129,12 @@ def render_chat(user_id: str):
 
 
 def register_claim():
+    user_id = st.session_state.get("current_user_id")
+    if not user_id:
+        st.info("Create a user ID before registering a claim.")
+        register_user()
+        return
+
     with st.container(border=True):
         st.caption("Incident and policy details")
         with st.form("register_claim", clear_on_submit=False):
@@ -154,7 +160,8 @@ def register_claim():
             try:
                 with st.spinner("Registering your claim…"):
                     request(
-                        "POST", "/register", claim_id=claim_id, policy_number=policy_number,
+                        "POST", "/register", user_id=user_id,
+                        claim_id=claim_id, policy_number=policy_number,
                         incident_date=incident_date.isoformat(), claim_status="registered",
                         vehicle_type=vehicle_type, damage_type="_".join(damage_type.lower().split()),
                         severity=severity, reported_description=description,

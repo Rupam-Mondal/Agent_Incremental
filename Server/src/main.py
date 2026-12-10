@@ -8,6 +8,7 @@ from src.rag.Retrieval.ask_llm import ask_llm
 from src.config.db_config import Base, engine , get_db
 from src.schemas.schema import User
 from src.memory.memory import append_exchange, get_chat
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 from src.auth.auth import create_user
 from src.claim.claim import create_claim, get_claim_details , get_all_claims, save_claim_review
@@ -17,6 +18,18 @@ from langgraph.types import Command
 
 
 Base.metadata.create_all(bind=engine)
+
+
+def add_claim_user_id_column():
+    columns = {column["name"] for column in inspect(engine).get_columns("claims")}
+    if "user_id" not in columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text("ALTER TABLE claims ADD COLUMN user_id VARCHAR(100) NOT NULL DEFAULT 'unassigned'")
+            )
+
+
+add_claim_user_id_column()
 
 
 
@@ -94,6 +107,8 @@ def user_register(request:UserRequest , db: Session = Depends(get_db)):
 
 @app.post("/register")
 def register_claim(request: ClaimRequest, db: Session = Depends(get_db)):
+    if not db.get(User, request.user_id):
+        raise HTTPException(status_code=404, detail="User not found. Register the user ID first")
     if get_claim_details(db, request.claim_id):
         raise HTTPException(status_code=409, detail="Claim already exists")
 
@@ -101,6 +116,7 @@ def register_claim(request: ClaimRequest, db: Session = Depends(get_db)):
     return {
         "success": True,
         "data": {
+            "user_id": claim.user_id,
             "claim_id": claim.claim_id,
             "policy_number": claim.policy_number,
             "incident_date": claim.incident_date,
@@ -124,6 +140,7 @@ def get_claim(claim_id: str, db: Session = Depends(get_db)):
     return {
         "success": True,
         "data": {
+            "user_id": claim.user_id,
             "claim_id": claim.claim_id,
             "policy_number": claim.policy_number,
             "incident_date": claim.incident_date,
