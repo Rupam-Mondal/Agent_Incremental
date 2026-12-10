@@ -1,0 +1,183 @@
+from datetime import date
+
+import streamlit as st
+
+from api import ApiError, claim_path, request
+from claim_view import render_claim
+
+
+browser_identity = st.components.v2.component(
+    "motor_claims_identity",
+    js="""
+    export default function ({ data, setStateValue }) {
+      const key = "motor_claims.user_id";
+      try {
+        if (data.command?.action === "save") {
+          localStorage.setItem(key, data.command.userId);
+        } else if (data.command?.action === "clear") {
+          localStorage.removeItem(key);
+        }
+        setStateValue("identity", { userId: localStorage.getItem(key), error: false });
+      } catch {
+        setStateValue("identity", { userId: null, error: true });
+      }
+    }
+    """,
+)
+
+
+def render_user():
+    section = st.sidebar.radio("Policyholder tools", ["Policy chat", "Register a claim", "Check a claim"])
+    st.title(section)
+
+    identity = browser_identity(
+        key="browser_identity",
+        data={"command": st.session_state.pop("identity_command", None)},
+        on_identity_change=lambda: None,
+    ).identity
+    user_id = st.session_state.get("current_user_id")
+    if "current_user_id" not in st.session_state and identity:
+        user_id = identity["userId"]
+        st.session_state.current_user_id = user_id
+
+    if section == "Policy chat":
+        if identity and identity["error"]:
+            st.warning("Browser storage is unavailable. Your user ID will last for this session.")
+        if identity is None and "current_user_id" not in st.session_state:
+            st.caption("Checking for a saved user ID…")
+        elif user_id:
+            render_chat(user_id)
+        else:
+            register_user()
+    elif section == "Register a claim":
+        register_claim()
+    else:
+        lookup_claim()
+
+
+def register_user():
+    with st.container(border=True):
+        st.subheader("Create a user ID")
+        st.write("Choose an ID to start chatting. If you already have an ID, enter it here.")
+        with st.form("register_user"):
+            user_id = st.text_input("User ID", max_chars=100).strip()
+            submitted = st.form_submit_button("Continue with this ID", type="primary")
+        if submitted:
+            if not user_id:
+                st.error("Enter a user ID.")
+                return
+            try:
+                with st.spinner("Setting up your user ID…"):
+                    request("POST", "/auth/user", user_id=user_id)
+            except ApiError as error:
+                st.error(str(error))
+                return
+            st.session_state.current_user_id = user_id
+            st.session_state.identity_command = {"action": "save", "userId": user_id}
+            st.rerun()
+
+
+def render_chat(user_id: str):
+    chats = st.session_state.setdefault("chats", {})
+    messages = chats.setdefault(user_id, [])
+    with st.sidebar:
+        st.divider()
+        st.caption("Chatting as")
+        st.text(user_id)
+        if st.button("Change user ID", width="stretch"):
+            st.session_state.current_user_id = None
+            st.session_state.identity_command = {"action": "clear"}
+            st.rerun()
+
+        search_mode = st.selectbox(
+            "Search mode",
+            ["similarity", "keyword", "hybrid"],
+            format_func=str.title,
+            help="Similarity finds related wording. Keyword matches terms. Hybrid combines both.",
+            key="chat_filter",
+        ) or "similarity"
+
+    with st.container(border=True):
+        if not messages:
+            st.subheader("How can we help?")
+            st.write("Ask about coverage, claim documents, or an estimated repair cost.")
+        for role, message in messages:
+            with st.chat_message(role):
+                st.markdown(message)
+
+        prompt = st.chat_input("Ask a question about your policy", max_chars=4000)
+        if prompt and prompt.strip():
+            question = prompt.strip()
+            with st.chat_message("user"):
+                st.markdown(question)
+            try:
+                with st.spinner("Looking up your answer…"):
+                    result = request("POST", "/chat", user_id=user_id, question=question, filter=search_mode)
+            except ApiError as error:
+                if str(error) == "User not found":
+                    st.error("This user ID is missing from the backend. Select Change user ID to register it again.")
+                else:
+                    st.error(str(error))
+                return
+            answer = result["data"]
+            messages.extend([("user", question), ("assistant", answer)])
+            with st.chat_message("assistant"):
+                st.markdown(answer)
+
+
+def register_claim():
+    with st.container(border=True):
+        st.caption("Incident and policy details")
+        with st.form("register_claim", clear_on_submit=False):
+            left, right = st.columns(2)
+            claim_id = left.text_input("Claim ID", max_chars=100).strip()
+            policy_number = right.text_input("Policy number", max_chars=100).strip()
+            incident_date = left.date_input("Incident date", value=None, min_value=date(1900, 1, 1), max_value=date.today())
+            vehicle_type = right.text_input("Vehicle type", max_chars=100, placeholder="e.g. Sedan").strip()
+            damage_type = left.text_input("Damage type", max_chars=100, placeholder="e.g. front_bumper").strip()
+            severity = right.selectbox("Severity", ["minor", "moderate", "major"], format_func=str.title)
+            amount = left.number_input("Estimated damage amount", min_value=0.01, value=None, step=100.0, format="%.2f")
+            team = right.text_input("Assigned team", value="motor_assessment", max_chars=100).strip()
+            description = st.text_area("What happened?").strip()
+            submitted = st.form_submit_button("Register claim", type="primary")
+
+        if submitted:
+            if not all([claim_id, policy_number, incident_date, vehicle_type, damage_type, amount, team, description]):
+                st.error("Fill in every field before registering the claim.")
+                return
+            if "/" in claim_id or "\\" in claim_id or claim_id in {".", ".."}:
+                st.error("Use a claim ID without slashes or standalone dots.")
+                return
+            try:
+                with st.spinner("Registering your claim…"):
+                    request(
+                        "POST", "/register", claim_id=claim_id, policy_number=policy_number,
+                        incident_date=incident_date.isoformat(), claim_status="registered",
+                        vehicle_type=vehicle_type, damage_type="_".join(damage_type.lower().split()),
+                        severity=severity, reported_description=description,
+                        estimated_damage_amount=amount, assigned_team=team,
+                    )
+            except ApiError as error:
+                st.error(str(error))
+                return
+            st.success(f"Claim {claim_id} registered. Save this ID to check its status.")
+
+
+def lookup_claim():
+    with st.container(border=True):
+        st.caption("Enter the ID from your claim registration.")
+        with st.form("lookup_claim"):
+            claim_id = st.text_input("Claim ID", max_chars=100).strip()
+            submitted = st.form_submit_button("Check status", type="primary")
+        if not submitted:
+            return
+        if not claim_id:
+            st.error("Enter a claim ID.")
+            return
+        try:
+            with st.spinner("Finding your claim…"):
+                claim = request("GET", f"/get/{claim_path(claim_id)}")["data"]
+        except ApiError as error:
+            st.error(str(error))
+            return
+        render_claim(claim)

@@ -1,0 +1,42 @@
+.stMainBlockContainer {
+    max-width: 70rem;
+    padding-top: 3.5rem;
+    padding-bottom: 4rem;
+}
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stSidebar"] { border-right: 1px solid #344042; }
+.brand {
+    color: #edf5ef;
+    font: 600 1.65rem/1.25 Georgia, serif;
+    letter-spacing: -.035em;
+}
+[data-testid="stSidebar"] a[aria-current="page"] {
+    background: #283e39;
+    color: #c5e8d9;
+}
+h1 {
+    font-family: Georgia, serif !important;
+    font-size: clamp(2.4rem, 5vw, 3.6rem) !important;
+    font-weight: 500 !important;
+    letter-spacing: -.045em !important;
+}
+h3 { font-weight: 600 !important; letter-spacing: -.02em; }
+[data-testid="stVerticalBlock"][style*="border: 1px"] {
+    background-color: #172022;
+    border-radius: .9rem;
+}
+[data-testid="stForm"] { border: 0; padding: .25rem 0; }
+[data-testid="stCaptionContainer"] { color: #b1bfbb; }
+[data-testid="stBaseButton-primary"],
+[data-testid="stBaseButton-primaryFormSubmit"] { color: #102823; font-weight: 650; }
+.st-key-review_decision { border-left: 3px solid #a9d7cb !important; }
+[data-testid="stChatMessage"] { border-radius: 12px; }
+[data-testid="stChatMessage"] [data-testid^="stChatMessageAvatar"] { display: none; }
+[data-testid="stChatMessage"][aria-label="Chat message from assistant"] {
+    border-left: 2px solid #86b9aa;
+    background: #1b2827;
+}
+[data-testid="stText"] { overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 640px) {
+    .stMainBlockContainer { padding: 3.4rem 1rem 2rem; }
+}
