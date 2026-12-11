@@ -17,9 +17,18 @@ def ask_llm(question, filter="similarity", chat_history=None):
     llm_with_tools = llm.bind_tools([calculate_repair_price])
     document_types = get_document_types()
     category_prompt = ChatPromptTemplate.from_template(
-        """Choose the document category most likely to answer the current message: {document_types}.
-For a greeting, small talk, or a message that needs no documents, return none.
-Return only the category name or none.
+        """First decide whether the current message is about motor/vehicle insurance, policies,
+coverage, claims, claim status or processing, required documents, or vehicle repair estimates.
+Use earlier conversation to recognize relevant follow-up questions. Greetings and brief small
+talk are in scope. For unrelated general knowledge questions (for example, asking for a city
+or country's capital), return out_of_scope.
+
+If in scope, choose the document category most likely to answer the current message: {document_types}.
+For a greeting or a relevant message that needs no documents, return none.
+Return only a category name, none, or out_of_scope.
+
+Earlier conversation:
+{chat_history}
 
 Question:
 {question}
@@ -28,8 +37,11 @@ Question:
     category_message = category_prompt.format_messages(
         question=question,
         document_types=", ".join(document_types),
+        chat_history="\n".join(chat_history or []),
     )
     category = llm.invoke(category_message).text.strip().lower()
+    if category == "out_of_scope":
+        return "Hey, I’m an insurance agent, so I can help with vehicle insurance, policies, claims, and repair estimates."
 
     documents = []
     if category in document_types:
