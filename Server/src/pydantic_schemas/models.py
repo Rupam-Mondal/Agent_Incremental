@@ -18,7 +18,6 @@ class ClaimRequest(BaseModel):
     claim_id: str
     policy_number: str
     incident_date: date
-    claim_status: str
     vehicle_type: str
     damage_type: str
     severity: str

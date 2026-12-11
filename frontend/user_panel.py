@@ -148,7 +148,7 @@ def register_claim():
             amount = left.number_input("Estimated damage amount", min_value=0.01, value=None, step=100.0, format="%.2f")
             team = right.text_input("Assigned team", value="motor_assessment", max_chars=100).strip()
             description = st.text_area("What happened?").strip()
-            submitted = st.form_submit_button("Register claim", type="primary")
+            submitted = st.form_submit_button("Request claim", type="primary")
 
         if submitted:
             if not all([claim_id, policy_number, incident_date, vehicle_type, damage_type, amount, team, description]):
@@ -158,11 +158,11 @@ def register_claim():
                 st.error("Use a claim ID without slashes or standalone dots.")
                 return
             try:
-                with st.spinner("Registering your claim…"):
+                with st.spinner("Submitting your claim request…"):
                     request(
                         "POST", "/register", user_id=user_id,
                         claim_id=claim_id, policy_number=policy_number,
-                        incident_date=incident_date.isoformat(), claim_status="registered",
+                        incident_date=incident_date.isoformat(),
                         vehicle_type=vehicle_type, damage_type="_".join(damage_type.lower().split()),
                         severity=severity, reported_description=description,
                         estimated_damage_amount=amount, assigned_team=team,
@@ -170,7 +170,7 @@ def register_claim():
             except ApiError as error:
                 st.error(str(error))
                 return
-            st.success(f"Claim {claim_id} registered. Save this ID to check its status.")
+            st.success(f"Claim request {claim_id} submitted. A claim officer will register it before assessment.")
 
 
 def lookup_claim():

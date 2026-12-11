@@ -11,7 +11,14 @@ from src.memory.memory import append_exchange, get_chat
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 from src.auth.auth import create_user
-from src.claim.claim import create_claim, get_claim_details , get_all_claims, save_claim_review
+from src.claim.claim import (
+    create_claim,
+    get_claim_details,
+    get_all_claims,
+    get_claims_by_status,
+    update_claim_status,
+    save_claim_review,
+)
 from src.pydantic_schemas.models import ChatRequest , ClaimRequest , UserRequest, AdminDecisionRequest
 from src.langgraph.graph import graph
 from langgraph.types import Command
@@ -112,7 +119,9 @@ def register_claim(request: ClaimRequest, db: Session = Depends(get_db)):
     if get_claim_details(db, request.claim_id):
         raise HTTPException(status_code=409, detail="Claim already exists")
 
-    claim = create_claim(db, request.model_dump())
+    claim_data = request.model_dump()
+    claim_data["claim_status"] = "request"
+    claim = create_claim(db, claim_data)
     return {
         "success": True,
         "data": {
@@ -168,16 +177,61 @@ def fetch_claims(db: Session = Depends(get_db)):
         "data":data
     }
 
+
+@app.get("/officer/claims")
+def officer_claims(db: Session = Depends(get_db)):
+    return {"success": True, "data": get_all_claims(db)}
+
+
+
+@app.post("/officer/claim/{claim_id}/register")
+def officer_register_claim(claim_id: str, db: Session = Depends(get_db)):
+    claim = get_claim_details(db, claim_id)
+    if not claim:
+        raise HTTPException(status_code=404, detail="Claim not found")
+    if claim.claim_status not in {"request", "pending"}:
+        raise HTTPException(status_code=409, detail="Only requested claims can be registered")
+
+    claim = update_claim_status(db, claim_id, "registered")
+    return {"success": True, "data": claim}
+
+
+@app.get("/admin/claims/pending")
+def admin_pending_claims(db: Session = Depends(get_db)):
+    return {"success": True, "data": get_claims_by_status(db, "under_review")}
+
+
+@app.get("/admin/claim/{claim_id}/review")
+def admin_claim_review(claim_id: str, db: Session = Depends(get_db)):
+    claim = get_claim_details(db, claim_id)
+    if not claim:
+        raise HTTPException(status_code=404, detail="Claim not found")
+    if claim.claim_status != "under_review":
+        raise HTTPException(status_code=409, detail="Claim is not awaiting admin review")
+
+    saved_state = graph.get_state(get_claim_thread_config(claim_id))
+    if not saved_state.values or not saved_state.next:
+        raise HTTPException(status_code=409, detail="Claim assessment is not ready for admin review")
+    return {
+        "success": True,
+        "status": "pending_admin_approval",
+        "data": get_review_payload(saved_state.values),
+    }
+
 @app.post("/process/claim/{claim_id}")
 def process_claim(claim_id, db: Session = Depends(get_db)):
-    if not get_claim_details(db, claim_id):
+    claim = get_claim_details(db, claim_id)
+    if not claim:
         raise HTTPException(status_code=404, detail="Claim not found")
+    if claim.claim_status not in {"registered", "under_review"}:
+        raise HTTPException(status_code=409, detail="Claim must be registered by an officer before review")
 
     config = get_claim_thread_config(claim_id)
     saved_state = graph.get_state(config)
 
     if saved_state.values:
         if saved_state.next:
+            update_claim_status(db, claim_id, "under_review")
             return {
                 "success": True,
                 "status": "pending_admin_approval",
@@ -195,6 +249,9 @@ def process_claim(claim_id, db: Session = Depends(get_db)):
 
     if saved_state.values.get("error"):
         raise HTTPException(status_code=404, detail=saved_state.values["error"])
+
+    if saved_state.next:
+        update_claim_status(db, claim_id, "under_review")
 
     return {
         "success": True,

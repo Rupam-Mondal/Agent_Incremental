@@ -21,6 +21,20 @@ def get_all_claims(db: Session):
     return claims
 
 
+def get_claims_by_status(db: Session, status: str):
+    return db.query(Claim).filter(Claim.claim_status == status).all()
+
+
+def update_claim_status(db: Session, claim_id: str, status: str):
+    claim = db.get(Claim, claim_id)
+    if not claim:
+        return None
+    claim.claim_status = status
+    db.commit()
+    db.refresh(claim)
+    return claim
+
+
 def get_claim_review(db: Session, claim_id: str):
     return db.get(ClaimReview, claim_id)
 
