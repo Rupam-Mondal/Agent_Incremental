@@ -64,3 +64,33 @@ def calculate_repair_price(
             "note": rate_card["calculation_note"],
         }
     )
+
+
+@tool
+def guide_motor_claim_process(
+    damage_type: str = "front_bumper",
+    vehicle_type: str = "sedan",
+    severity: str = "moderate",
+) -> str:
+    """Guide users through reporting and reviewing a motor claim, and include an indicative repair estimate. Use when the user asks how to make or process a claim. Accepts supported damage types, vehicle types, and severity to tailor the example estimate; defaults to a moderate sedan front-bumper example."""
+    estimate = calculate_repair_price.invoke(
+        {
+            "damage_type": damage_type,
+            "vehicle_type": vehicle_type,
+            "severity": severity,
+        }
+    )
+    return json.dumps(
+        {
+            "claim_process": [
+                "Report the incident and describe what happened.",
+                "Collect evidence such as damage and scene photos, the policy schedule, and vehicle details. Provide a police report for theft or when required.",
+                "Submit the claim information and supporting documents for registration.",
+                "The claims team checks the policy period, coverage, exclusions, and whether information or documents are missing.",
+                "An assessor may inspect the vehicle and validate the repair estimate.",
+                "The claim is reviewed, and an authorized reviewer makes the final decision. Wait for approval before beginning repairs.",
+            ],
+            "example_repair_estimate": json.loads(estimate),
+            "note": "The repair estimate is indicative only; it is not a claim settlement or repair authorization.",
+        }
+    )

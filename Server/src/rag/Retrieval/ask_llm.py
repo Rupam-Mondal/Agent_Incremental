@@ -6,7 +6,7 @@ from langchain_core.messages import HumanMessage, ToolMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 from src.rag.Retrieval.retrieve import hybrid_search, keyword_search, similarity_search
 from src.rag.indexing.loader import get_document_types
-from src.tools.tools import calculate_repair_price
+from src.tools.tools import calculate_repair_price, guide_motor_claim_process
 
 load_dotenv()
 
@@ -14,7 +14,7 @@ def ask_llm(question, filter="similarity", chat_history=None):
     llm = ChatGoogleGenerativeAI(
         model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     )
-    llm_with_tools = llm.bind_tools([calculate_repair_price])
+    llm_with_tools = llm.bind_tools([calculate_repair_price, guide_motor_claim_process])
     document_types = get_document_types()
     category_prompt = ChatPromptTemplate.from_template(
         """First decide whether the current message is about motor/vehicle insurance, policies,
@@ -94,7 +94,10 @@ Current user message:
     if not response.tool_calls:
         return response.text
 
-    tool_map = {calculate_repair_price.name: calculate_repair_price}
+    tool_map = {
+        calculate_repair_price.name: calculate_repair_price,
+        guide_motor_claim_process.name: guide_motor_claim_process,
+    }
     tool_messages = []
     for tool_call in response.tool_calls:
         selected_tool = tool_map.get(tool_call["name"])
