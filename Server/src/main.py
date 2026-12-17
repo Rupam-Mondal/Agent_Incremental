@@ -52,6 +52,8 @@ def get_review_payload(state: dict):
         "claim_id": state.get("claim_id"),
         "claim_details": state.get("claim_details"),
         "coverage_result": state.get("coverage_result"),
+        "coverage_agent_result": state.get("coverage_agent_result"),
+        "risk_agent_result": state.get("risk_agent_result"),
         "risk_flags": state.get("risk_flags", []),
         "agent_recommendation": state.get("agent_recommendation"),
         "agent_reason": state.get("agent_reason"),
@@ -248,7 +250,7 @@ def process_claim(claim_id, db: Session = Depends(get_db)):
     saved_state = graph.get_state(config)
 
     if saved_state.values.get("error"):
-        raise HTTPException(status_code=404, detail=saved_state.values["error"])
+        raise HTTPException(status_code=503, detail=saved_state.values["error"])
 
     if saved_state.next:
         update_claim_status(db, claim_id, "under_review")

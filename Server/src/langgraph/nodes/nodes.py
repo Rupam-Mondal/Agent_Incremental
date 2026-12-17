@@ -95,13 +95,13 @@ def fetch_policy_and_rules(state: ClaimState):
     }
 
 
-def evalute_coverage(state: ClaimState):
+def coverage_agent(state: ClaimState):
     claim = state.get("claim_details", {})
     policy = state.get("policy_details", {})
 
     if not state.get("validation_result", {}).get("is_valid"):
         return {
-            "coverage_result": {
+            "coverage_agent_result": {
                 "decision": "not_covered",
                 "reason": "Claim details are incomplete or invalid.",
                 "matched_rule": "VALIDATION-001",
@@ -110,7 +110,7 @@ def evalute_coverage(state: ClaimState):
 
     if not policy:
         return {
-            "coverage_result": {
+            "coverage_agent_result": {
                 "decision": "needs_review",
                 "reason": "Policy details could not be found.",
                 "matched_rule": "POLICY-001",
@@ -139,7 +139,7 @@ def evalute_coverage(state: ClaimState):
         result = ("needs_review", "Potential own-damage cover; inspection is still required.", "OD-ACC-001")
 
     return {
-        "coverage_result": {
+        "coverage_agent_result": {
             "decision": result[0],
             "reason": result[1],
             "matched_rule": result[2],
@@ -147,7 +147,7 @@ def evalute_coverage(state: ClaimState):
     }
 
 
-def assess_risk_and_fraud(state: ClaimState):
+def risk_agent(state: ClaimState):
     claim = state.get("claim_details", {})
     policy = state.get("policy_details", {})
     flags = []
@@ -168,6 +168,11 @@ def assess_risk_and_fraud(state: ClaimState):
 
     risk_level = "high" if len(flags) >= 2 else "medium" if flags else "low"
     return {
+        "risk_agent_result": {
+            "risk_flags": flags,
+            "risk_level": risk_level,
+            "reason": "; ".join(flags) if flags else "No major risk flags found.",
+        },
         "risk_flags": flags,
         "risk_result": {
             "risk_level": risk_level,
@@ -176,9 +181,9 @@ def assess_risk_and_fraud(state: ClaimState):
     }
 
 
-def generate_recommendation(state: ClaimState):
-    coverage = state.get("coverage_result", {})
-    risk = state.get("risk_result", {})
+def supervisor(state: ClaimState):
+    coverage = state.get("coverage_agent_result", {})
+    risk = state.get("risk_agent_result", {})
 
     if coverage.get("decision") == "not_covered":
         recommendation = "reject"
@@ -208,10 +213,15 @@ def generate_recommendation(state: ClaimState):
         if llm_reason:
             reason = llm_reason
     except Exception:
-        # The deterministic reason keeps claim processing available if the LLM is unavailable.
-        pass
+        return {
+            "error": "Our model is facing heavy traffic. Please try again after some time."
+        }
 
     return {
+        "error": "",
+        "coverage_result": coverage,
+        "risk_flags": risk.get("risk_flags", []),
+        "risk_result": risk,
         "agent_recommendation": recommendation,
         "agent_reason": reason,
         "agent_confidence": confidence,

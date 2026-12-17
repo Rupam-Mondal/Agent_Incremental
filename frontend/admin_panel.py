@@ -77,6 +77,10 @@ def render_workflow(claim, workflows):
         field(outcome, "Coverage", label(coverage.get("decision")))
         field(st, "Assessment rationale", report.get("agent_reason"))
         field(st, "Coverage rationale", coverage.get("reason"))
+        coverage_agent = report.get("coverage_agent_result") or {}
+        risk_agent = report.get("risk_agent_result") or {}
+        field(st, "Coverage agent finding", coverage_agent.get("reason"))
+        field(st, "Risk agent finding", risk_agent.get("reason"))
         flags = report.get("risk_flags") or []
         field(st, "Risk flags", "\n".join(f"• {flag}" for flag in flags) if flags else "No risk flags reported.")
 

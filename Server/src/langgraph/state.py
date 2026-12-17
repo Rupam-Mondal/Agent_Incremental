@@ -8,6 +8,8 @@ class ClaimState(TypedDict, total=False):
     error: str
     policy_details: dict[str, Any]
     policy_rules: list[dict[str, Any]]
+    coverage_agent_result: dict[str, Any]
+    risk_agent_result: dict[str, Any]
     coverage_result: dict[str, Any]
     risk_flags: list[str]
     risk_result: dict[str, Any]
