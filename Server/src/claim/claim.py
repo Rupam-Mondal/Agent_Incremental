@@ -35,6 +35,16 @@ def update_claim_status(db: Session, claim_id: str, status: str):
     return claim
 
 
+def update_officer_message(db: Session, claim_id: str, message: str):
+    claim = db.get(Claim, claim_id)
+    if not claim:
+        return None
+    claim.officer_message = message
+    db.commit()
+    db.refresh(claim)
+    return claim
+
+
 def get_claim_review(db: Session, claim_id: str):
     return db.get(ClaimReview, claim_id)
 
@@ -53,6 +63,7 @@ def save_claim_review(db: Session, review_data: dict):
     claim = db.get(Claim, review_data["claim_id"])
     if claim:
         claim.claim_status = review_data["final_decision"]
+        claim.reviewer_message = review_data.get("reviewer_note", "")
 
     db.commit()
     db.refresh(review)

@@ -67,7 +67,7 @@ def render_officer():
                 if actions[0].button("Register", key=f"register_{claim_id}", type="primary", width="stretch"):
                     update_claim(claim_id, "/officer/claim/{}/register", "Registering claim…")
                 if actions[1].button("Reject request", key=f"reject_{claim_id}", width="stretch"):
-                    reject_claim(claim_id)
+                    reject_claim(claim_id, claim.get("officer_message", ""))
             elif status == "registered":
                 if actions[0].button("Run assessment", key=f"start_{claim_id}", type="primary", width="stretch"):
                     load_assessment(claim_id, claim, workflows)
@@ -89,6 +89,19 @@ def render_officer():
                 detail_right.write(f"{label(claim.get('vehicle_type'))} · {label(claim.get('damage_type'))} · {label(claim.get('severity'))}")
                 detail_right.markdown("**Claim ID**")
                 detail_right.code(claim_id, language=None)
+
+            message_key = f"officer_message_input_{claim_id}"
+            with st.expander("Message for customer"):
+                message = st.text_area(
+                    "Officer message",
+                    value=claim.get("officer_message") or "",
+                    max_chars=500,
+                    height=90,
+                    key=message_key,
+                    placeholder="Share a brief update or explain what the customer should know.",
+                ).strip()
+                if st.button("Save message", key=f"save_officer_message_{claim_id}"):
+                    save_officer_message(claim_id, message)
 
         workflow = workflows.get(claim_id)
         if workflow and workflow.get("status") == "pending_admin_approval":
@@ -155,13 +168,38 @@ def update_claim(claim_id, route_template, spinner):
         st.error(str(error))
 
 
-def reject_claim(claim_id):
+def reject_claim(claim_id, message):
+    if not message.strip():
+        st.error("Save a short customer message before rejecting this claim.")
+        return
     try:
         with st.spinner("Rejecting claim request…"):
-            request("POST", f"/officer/claim/{claim_path(claim_id)}/reject")
+            request(
+                "POST", f"/officer/claim/{claim_path(claim_id)}/reject",
+                officer_message=message,
+            )
         for item in st.session_state.get("officer_claims", []):
             if item["claim_id"] == claim_id:
                 item["claim_status"] = "rejected"
+                break
+        st.rerun()
+    except ApiError as error:
+        st.error(str(error))
+
+
+def save_officer_message(claim_id, message):
+    if not message:
+        st.error("Enter a message before saving.")
+        return
+    try:
+        with st.spinner("Saving customer message…"):
+            request(
+                "POST", f"/officer/claim/{claim_path(claim_id)}/message",
+                officer_message=message,
+            )
+        for item in st.session_state.get("officer_claims", []):
+            if item["claim_id"] == claim_id:
+                item["officer_message"] = message
                 break
         st.rerun()
     except ApiError as error:

@@ -27,3 +27,15 @@ def render_claim(claim):
     field(middle, "Severity", label(claim.get("severity")))
     field(right, "Assigned team", label(claim.get("assigned_team")))
     field(st, "Incident description", claim.get("reported_description"))
+
+    officer_message = claim.get("officer_message")
+    reviewer_message = claim.get("reviewer_message")
+    if officer_message or reviewer_message:
+        st.subheader("Claim updates")
+        officer, reviewer = st.columns(2)
+        if officer_message:
+            officer.markdown("**Message from your claim officer**")
+            officer.info(officer_message)
+        if reviewer_message:
+            reviewer.markdown("**Reviewer decision message**")
+            reviewer.info(reviewer_message)

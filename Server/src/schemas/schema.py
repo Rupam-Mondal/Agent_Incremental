@@ -28,6 +28,8 @@ class Claim(Base):
     reported_description: Mapped[str] = mapped_column(String)
     estimated_damage_amount: Mapped[float] = mapped_column(Float)
     assigned_team: Mapped[str] = mapped_column(String(100))
+    officer_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    reviewer_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
 class ClaimReview(Base):

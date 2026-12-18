@@ -88,7 +88,7 @@ def render_workflow(claim, workflows):
         st.subheader("Admin decision")
         with st.form(f"decision_{claim_id}"):
             reviewer = st.text_input("Reviewer ID", value="admin", max_chars=100).strip()
-            note = st.text_area("Reviewer note", placeholder="Optional. Record the reason for your decision.").strip()
+            note = st.text_area("Message for the customer", max_chars=500, placeholder="Explain the approval or rejection in a short message.").strip()
             approve, reject = st.columns(2)
             approved = approve.form_submit_button("Approve claim", type="primary")
             rejected = reject.form_submit_button("Reject claim")
@@ -96,13 +96,16 @@ def render_workflow(claim, workflows):
             if not reviewer:
                 st.error("Enter a reviewer ID.")
                 return
+            if not note:
+                st.error("Add a short message explaining the decision.")
+                return
             try:
                 with st.spinner("Recording the admin decision…"):
                     result = request(
                         "POST", f"/admin/claim/{claim_path(claim_id)}",
                         decision="approve" if approved else "reject",
                         reviewer_id=reviewer,
-                        reviewer_note=note,
+                        reviewer_message=note,
                     )
             except ApiError as error:
                 st.error(str(error))

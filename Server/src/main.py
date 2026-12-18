@@ -23,9 +23,10 @@ from src.claim.claim import (
     get_all_claims,
     get_claims_by_status,
     update_claim_status,
+    update_officer_message,
     save_claim_review,
 )
-from src.pydantic_schemas.models import ChatRequest , ClaimRequest , UserRequest, AdminDecisionRequest
+from src.pydantic_schemas.models import ChatRequest , ClaimRequest , UserRequest, AdminDecisionRequest, OfficerMessageRequest
 from src.langgraph.graph import graph
 from langgraph.types import Command
 from src.tools.tools import calculate_repair_price
@@ -44,6 +45,18 @@ def add_claim_user_id_column():
 
 
 add_claim_user_id_column()
+
+
+def add_claim_message_columns():
+    columns = {column["name"] for column in inspect(engine).get_columns("claims")}
+    with engine.begin() as connection:
+        if "officer_message" not in columns:
+            connection.execute(text("ALTER TABLE claims ADD COLUMN officer_message VARCHAR(500)"))
+        if "reviewer_message" not in columns:
+            connection.execute(text("ALTER TABLE claims ADD COLUMN reviewer_message VARCHAR(500)"))
+
+
+add_claim_message_columns()
 
 
 
@@ -181,7 +194,9 @@ def register_claim(request: ClaimRequest, db: Session = Depends(get_db)):
             "reported_description": claim.reported_description,
             "estimated_damage_amount": claim.estimated_damage_amount,
             "estimate_note": estimate.get("note"),
-            "assigned_team": claim.assigned_team
+            "assigned_team": claim.assigned_team,
+            "officer_message": claim.officer_message,
+            "reviewer_message": claim.reviewer_message,
         }
     }
 
@@ -206,7 +221,9 @@ def get_claim(claim_id: str, db: Session = Depends(get_db)):
             "severity": claim.severity,
             "reported_description": claim.reported_description,
             "estimated_damage_amount": claim.estimated_damage_amount,
-            "assigned_team": claim.assigned_team
+            "assigned_team": claim.assigned_team,
+            "officer_message": claim.officer_message,
+            "reviewer_message": claim.reviewer_message,
         }
     }
 
@@ -247,14 +264,39 @@ def officer_register_claim(claim_id: str, db: Session = Depends(get_db)):
 
 
 @app.post("/officer/claim/{claim_id}/reject")
-def officer_reject_claim(claim_id: str, db: Session = Depends(get_db)):
+def officer_reject_claim(
+    claim_id: str,
+    request: OfficerMessageRequest,
+    db: Session = Depends(get_db),
+):
     claim = get_claim_details(db, claim_id)
     if not claim:
         raise HTTPException(status_code=404, detail="Claim not found")
     if claim.claim_status not in {"request", "pending"}:
         raise HTTPException(status_code=409, detail="Only requested claims can be rejected")
 
+    message = request.officer_message.strip() or (claim.officer_message or "").strip()
+    if not message:
+        raise HTTPException(status_code=422, detail="Add a short message explaining the rejection first")
+
+    claim = update_officer_message(db, claim_id, message)
     claim = update_claim_status(db, claim_id, "rejected")
+    return {"success": True, "data": claim}
+
+
+@app.post("/officer/claim/{claim_id}/message")
+def officer_claim_message(
+    claim_id: str,
+    request: OfficerMessageRequest,
+    db: Session = Depends(get_db),
+):
+    claim = get_claim_details(db, claim_id)
+    if not claim:
+        raise HTTPException(status_code=404, detail="Claim not found")
+    message = request.officer_message.strip()
+    if not message:
+        raise HTTPException(status_code=422, detail="Enter a short message before saving")
+    claim = update_officer_message(db, claim_id, message)
     return {"success": True, "data": claim}
 
 
@@ -344,7 +386,12 @@ def admin_claim_decision(
     if not saved_state.next:
         raise HTTPException(status_code=400, detail="Claim workflow is not waiting for admin approval")
 
-    graph.invoke(Command(resume=request.model_dump()), config)
+    reviewer_message = request.reviewer_message.strip()
+    if not reviewer_message:
+        raise HTTPException(status_code=422, detail="Add a short message explaining the decision")
+    decision_data = request.model_dump(exclude={"reviewer_message"})
+    decision_data["reviewer_note"] = reviewer_message
+    graph.invoke(Command(resume=decision_data), config)
     final_state = graph.get_state(config).values
 
     if final_state.get("error"):

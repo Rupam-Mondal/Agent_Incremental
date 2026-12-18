@@ -1,7 +1,7 @@
 from datetime import date
 
 from fastapi import FastAPI , Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Literal
 
 class ChatRequest(BaseModel):
@@ -27,4 +27,8 @@ class ClaimRequest(BaseModel):
 class AdminDecisionRequest(BaseModel):
     decision: Literal["approve", "reject"]
     reviewer_id: str = "admin"
-    reviewer_note: str = ""
+    reviewer_message: str = Field(min_length=1, max_length=500)
+
+
+class OfficerMessageRequest(BaseModel):
+    officer_message: str = Field(default="", max_length=500)
