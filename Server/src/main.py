@@ -2,6 +2,7 @@ from datetime import date
 
 import os
 import json
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI , Depends, HTTPException
@@ -141,6 +142,12 @@ def register_claim(request: ClaimRequest, db: Session = Depends(get_db)):
     if not db.get(User, request.user_id):
         raise HTTPException(status_code=404, detail="User not found. Register the user ID first")
 
+    policies_path = Path(__file__).resolve().parents[1] / "data" / "rules" / "policies.json"
+    policies = json.loads(policies_path.read_text(encoding="utf-8"))
+    policy_number = request.policy_number.strip().upper()
+    if not any(item["policy_number"].upper() == policy_number for item in policies):
+        raise HTTPException(status_code=422, detail="Policy number not found. Check the number and try again.")
+
     estimate_result = calculate_repair_price.invoke({
         "damage_type": request.damage_type,
         "vehicle_type": request.vehicle_type,
@@ -155,6 +162,7 @@ def register_claim(request: ClaimRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=422, detail="Could not calculate an estimate. Check vehicle type, damage type, and severity.")
 
     claim_data = request.model_dump()
+    claim_data["policy_number"] = policy_number
     claim_data["claim_id"] = str(uuid4())
     claim_data["estimated_damage_amount"] = amount
     claim_data["claim_status"] = "request"
@@ -235,6 +243,18 @@ def officer_register_claim(claim_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail="Only requested claims can be registered")
 
     claim = update_claim_status(db, claim_id, "registered")
+    return {"success": True, "data": claim}
+
+
+@app.post("/officer/claim/{claim_id}/reject")
+def officer_reject_claim(claim_id: str, db: Session = Depends(get_db)):
+    claim = get_claim_details(db, claim_id)
+    if not claim:
+        raise HTTPException(status_code=404, detail="Claim not found")
+    if claim.claim_status not in {"request", "pending"}:
+        raise HTTPException(status_code=409, detail="Only requested claims can be rejected")
+
+    claim = update_claim_status(db, claim_id, "rejected")
     return {"success": True, "data": claim}
 
 

@@ -137,7 +137,7 @@ def register_claim():
 
     with st.container(border=True):
         st.caption("Incident and policy details")
-        with st.form("register_claim", clear_on_submit=False):
+        with st.form("register_claim", clear_on_submit=True):
             left, right = st.columns(2)
             policy_number = right.text_input("Policy number", max_chars=100).strip()
             incident_date = left.date_input("Incident date", value=None, min_value=date(1900, 1, 1), max_value=date.today())

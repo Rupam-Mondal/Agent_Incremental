@@ -44,3 +44,30 @@ h3 { font-weight: 600 !important; letter-spacing: -.02em; }
 @media (max-width: 640px) {
     .stMainBlockContainer { padding: 3.4rem 1rem 2rem; }
 }
+
+/* Claim officer queue */
+.officer-kicker {
+    color: #c4ceff;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    margin-bottom: .45rem;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.officer-card-marker) {
+    background: linear-gradient(135deg, #303c50, #293548 72%) !important;
+    border-color: #46536a !important;
+    box-shadow: 0 10px 28px rgb(8 13 22 / 18%);
+    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.officer-card-marker):hover {
+    border-color: #596FCB !important;
+    box-shadow: 0 14px 32px rgb(8 13 22 / 25%);
+    transform: translateY(-1px);
+}
+.officer-card-marker { display: none; }
+[data-testid="stMetric"] {
+    background: #263246;
+    border: 1px solid #3B485D;
+    border-radius: 11px;
+    padding: .8rem 1rem;
+}
