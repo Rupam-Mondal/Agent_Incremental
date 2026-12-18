@@ -15,14 +15,12 @@ class UserRequest(BaseModel):
 
 class ClaimRequest(BaseModel):
     user_id: str
-    claim_id: str
     policy_number: str
     incident_date: date
     vehicle_type: str
     damage_type: str
     severity: str
     reported_description: str
-    estimated_damage_amount: float
     assigned_team: str
 
 

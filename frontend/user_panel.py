@@ -139,45 +139,46 @@ def register_claim():
         st.caption("Incident and policy details")
         with st.form("register_claim", clear_on_submit=False):
             left, right = st.columns(2)
-            claim_id = left.text_input("Claim ID", max_chars=100).strip()
             policy_number = right.text_input("Policy number", max_chars=100).strip()
             incident_date = left.date_input("Incident date", value=None, min_value=date(1900, 1, 1), max_value=date.today())
-            vehicle_type = right.text_input("Vehicle type", max_chars=100, placeholder="e.g. Sedan").strip()
-            damage_type = left.text_input("Damage type", max_chars=100, placeholder="e.g. front_bumper").strip()
+            vehicle_type = right.selectbox("Vehicle type", ["sedan", "hatchback", "SUV"], format_func=str.title)
+            damage_type = left.selectbox("Damage type", [
+                "front_bumper", "rear_bumper", "windscreen", "rear_door",
+                "side_mirror", "front_fender", "engine_failure", "theft", "fire_damage",
+            ], format_func=lambda value: value.replace("_", " ").title())
             severity = right.selectbox("Severity", ["minor", "moderate", "major"], format_func=str.title)
-            amount = left.number_input("Estimated damage amount", min_value=0.01, value=None, step=100.0, format="%.2f")
             team = right.text_input("Assigned team", value="motor_assessment", max_chars=100).strip()
             description = st.text_area("What happened?").strip()
             submitted = st.form_submit_button("Request claim", type="primary")
 
         if submitted:
-            if not all([claim_id, policy_number, incident_date, vehicle_type, damage_type, amount, team, description]):
+            if not all([policy_number, incident_date, vehicle_type, damage_type, team, description]):
                 st.error("Fill in every field before registering the claim.")
-                return
-            if "/" in claim_id or "\\" in claim_id or claim_id in {".", ".."}:
-                st.error("Use a claim ID without slashes or standalone dots.")
                 return
             try:
                 with st.spinner("Submitting your claim request…"):
-                    request(
+                    result = request(
                         "POST", "/register", user_id=user_id,
-                        claim_id=claim_id, policy_number=policy_number,
+                        policy_number=policy_number,
                         incident_date=incident_date.isoformat(),
                         vehicle_type=vehicle_type, damage_type="_".join(damage_type.lower().split()),
                         severity=severity, reported_description=description,
-                        estimated_damage_amount=amount, assigned_team=team,
+                        assigned_team=team,
                     )
             except ApiError as error:
                 st.error(str(error))
                 return
-            st.success(f"Claim request {claim_id} submitted. A claim officer will register it before assessment.")
+            claim = result["data"]
+            st.session_state.latest_claim_id = claim["claim_id"]
+            st.success("Claim request submitted. A claim officer will register it before assessment.")
+            st.info(f"Your claim ID: **{claim['claim_id']}**\n\nIndicative repair estimate: **₹{claim['estimated_damage_amount']:,.2f}**")
 
 
 def lookup_claim():
     with st.container(border=True):
-        st.caption("Enter the ID from your claim registration.")
+        st.caption("Enter the claim ID shown after registration.")
         with st.form("lookup_claim"):
-            claim_id = st.text_input("Claim ID", max_chars=100).strip()
+            claim_id = st.text_input("Claim ID", value=st.session_state.get("latest_claim_id", ""), max_chars=100).strip()
             submitted = st.form_submit_button("Check status", type="primary")
         if not submitted:
             return

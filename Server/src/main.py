@@ -1,6 +1,8 @@
 from datetime import date
 
 import os
+import json
+from uuid import uuid4
 
 from fastapi import FastAPI , Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,6 +27,7 @@ from src.claim.claim import (
 from src.pydantic_schemas.models import ChatRequest , ClaimRequest , UserRequest, AdminDecisionRequest
 from src.langgraph.graph import graph
 from langgraph.types import Command
+from src.tools.tools import calculate_repair_price
 
 
 Base.metadata.create_all(bind=engine)
@@ -137,10 +140,23 @@ def user_register(request:UserRequest , db: Session = Depends(get_db)):
 def register_claim(request: ClaimRequest, db: Session = Depends(get_db)):
     if not db.get(User, request.user_id):
         raise HTTPException(status_code=404, detail="User not found. Register the user ID first")
-    if get_claim_details(db, request.claim_id):
-        raise HTTPException(status_code=409, detail="Claim already exists")
+
+    estimate_result = calculate_repair_price.invoke({
+        "damage_type": request.damage_type,
+        "vehicle_type": request.vehicle_type,
+        "severity": request.severity,
+    })
+    try:
+        estimate = json.loads(estimate_result)
+        amount = estimate["estimated_repair_price"]
+    except (TypeError, KeyError, json.JSONDecodeError):
+        raise HTTPException(status_code=422, detail="Could not calculate an estimate. Check vehicle type, damage type, and severity.")
+    if estimate.get("success") is False:
+        raise HTTPException(status_code=422, detail="Could not calculate an estimate. Check vehicle type, damage type, and severity.")
 
     claim_data = request.model_dump()
+    claim_data["claim_id"] = str(uuid4())
+    claim_data["estimated_damage_amount"] = amount
     claim_data["claim_status"] = "request"
     claim = create_claim(db, claim_data)
     return {
@@ -156,6 +172,7 @@ def register_claim(request: ClaimRequest, db: Session = Depends(get_db)):
             "severity": claim.severity,
             "reported_description": claim.reported_description,
             "estimated_damage_amount": claim.estimated_damage_amount,
+            "estimate_note": estimate.get("note"),
             "assigned_team": claim.assigned_team
         }
     }
