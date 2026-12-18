@@ -100,6 +100,7 @@ def get_review_payload(state: dict):
 #     assigned_team: str
 
 
+# Answer a user's question using chat history, document retrieval, and available tools.
 @app.post("/chat")
 def chat(request: ChatRequest):
     try:
@@ -114,6 +115,7 @@ def chat(request: ChatRequest):
     except Exception as error:
         return {"success": False, "data": str(error)}
     
+# Create a user record or return the existing user for this user ID.
 @app.post("/auth/user")
 def user_register(request:UserRequest , db: Session = Depends(get_db)):
     userid = request.user_id
@@ -130,6 +132,7 @@ def user_register(request:UserRequest , db: Session = Depends(get_db)):
     }
 
 
+# Create a claim request for an existing user with initial status 'request'.
 @app.post("/register")
 def register_claim(request: ClaimRequest, db: Session = Depends(get_db)):
     if not db.get(User, request.user_id):
@@ -158,6 +161,7 @@ def register_claim(request: ClaimRequest, db: Session = Depends(get_db)):
     }
 
 
+# Fetch one claim and its current status by claim ID.
 @app.get("/get/{claim_id}")
 def get_claim(claim_id: str, db: Session = Depends(get_db)):
     claim = get_claim_details(db, claim_id)
@@ -181,6 +185,7 @@ def get_claim(claim_id: str, db: Session = Depends(get_db)):
         }
     }
 
+# Return all claims stored in the application database.
 @app.get("/claim/all")
 def fetch_claims(db: Session = Depends(get_db)):
     data = get_all_claims(db)
@@ -196,12 +201,14 @@ def fetch_claims(db: Session = Depends(get_db)):
     }
 
 
+# Return the claims shown in the claim officer's inbox.
 @app.get("/officer/claims")
 def officer_claims(db: Session = Depends(get_db)):
     return {"success": True, "data": get_all_claims(db)}
 
 
 
+# Register a requested claim so it can enter assessment.
 @app.post("/officer/claim/{claim_id}/register")
 def officer_register_claim(claim_id: str, db: Session = Depends(get_db)):
     claim = get_claim_details(db, claim_id)
@@ -214,11 +221,13 @@ def officer_register_claim(claim_id: str, db: Session = Depends(get_db)):
     return {"success": True, "data": claim}
 
 
+# List claims currently waiting for an administrator's review.
 @app.get("/admin/claims/pending")
 def admin_pending_claims(db: Session = Depends(get_db)):
     return {"success": True, "data": get_claims_by_status(db, "under_review")}
 
 
+# Return the saved assessment for a claim paused for admin review.
 @app.get("/admin/claim/{claim_id}/review")
 def admin_claim_review(claim_id: str, db: Session = Depends(get_db)):
     claim = get_claim_details(db, claim_id)
@@ -236,6 +245,7 @@ def admin_claim_review(claim_id: str, db: Session = Depends(get_db)):
         "data": get_review_payload(saved_state.values),
     }
 
+# Start or retrieve the LangGraph assessment for a registered claim.
 @app.post("/process/claim/{claim_id}")
 def process_claim(claim_id, db: Session = Depends(get_db)):
     claim = get_claim_details(db, claim_id)
@@ -278,6 +288,7 @@ def process_claim(claim_id, db: Session = Depends(get_db)):
     }
 
 
+# Resume the paused workflow with the admin decision and save the final review.
 @app.post("/admin/claim/{claim_id}")
 def admin_claim_decision(
     claim_id: str,
