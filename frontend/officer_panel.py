@@ -91,7 +91,7 @@ def render_officer():
                 detail_right.code(claim_id, language=None)
 
             message_key = f"officer_message_input_{claim_id}"
-            with st.expander("Message for customer"):
+            with st.expander("Message from officer"):
                 message = st.text_area(
                     "Officer message",
                     value=claim.get("officer_message") or "",
