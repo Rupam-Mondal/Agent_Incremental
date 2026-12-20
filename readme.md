@@ -2,7 +2,7 @@
 
 A motor insurance assistant with policy document Q&A, indicative repair estimates, claim intake, automated claim assessment, and an admin decision step. The project has a Streamlit frontend and a FastAPI backend. Retrieval augmented generation (RAG) answers policy questions from project documents; a LangGraph workflow assesses submitted claims.
 
-- [Frontend]()
+- [Frontend application](https://agentincremental-d4iwmqtbaqfwkxh5lwdbee.streamlit.app/user)
 - [Backend](https://agent-incremental.onrender.com)
 
 ## Features
@@ -11,9 +11,11 @@ A motor insurance assistant with policy document Q&A, indicative repair estimate
 - Gemini based question classification and answer generation.
 - Tool based indicative repair estimates and claim process guidance. Tool execution retries up to three times after the initial attempt and returns a fallback message if it still fails.
 - Claim submission and status lookup.
-- A claim officer step that registers a request before assessment.
+- Backend-generated UUID claim IDs and repair estimates calculated from the selected vehicle, damage type, and severity.
+- Policy number validation against the policies in `Server/data/rules/policies.json` during claim submission.
+- A claim officer inbox with estimate details, direct rejection of new requests, assessment controls, and customer-facing officer messages.
 - A supervised assessment workflow with coverage and risk worker agents, followed by a supervisor recommendation and explanation.
-- An admin review step where a human records the final approve or reject decision.
+- An admin review step where a human records the final approve or reject decision and a customer-facing reviewer message.
 - SQLite persistence for users, claims, reviews, and LangGraph checkpoints; ChromaDB persistence for document chunks.
 
 ## Architecture
@@ -52,7 +54,7 @@ The claim workflow is checkpointed in `Server/sql_db/langgraph_checkpoints.db` a
 4. `coverage_agent` evaluates the policy period, cancellation, policy type, and damage type.
 5. `risk_agent` checks the risk indicators and returns flags and a risk level. The coverage and risk agents run in parallel.
 6. `supervisor` combines both results, applies the current recommendation rules, and uses the configured Gemini model to write a short explanation. The recommendation is advisory.
-7. `human_review_interrupt` pauses the graph for an admin decision. The admin decision, reviewer ID, and note are saved with the claim review.
+7. `human_review_interrupt` pauses the graph for an admin decision. The decision, reviewer ID, and customer-facing reviewer message are saved with the claim review and claim.
 
 The final decision comes from the admin. A model call failure returns a service error with a message asking the user to try again later.
 
@@ -62,15 +64,18 @@ The final decision comes from the admin. A model call failure returns a service 
 
 - Registers or resumes using a user ID.
 - Asks policy and claim questions in chat.
-- Submits a claim with incident, policy, vehicle, damage, and estimate details.
+- Submits incident, policy, vehicle, and damage details. The backend validates the policy number, generates a UUID claim ID, and calculates the indicative repair estimate.
 - Looks up claim status by claim ID.
+- Sees saved officer and reviewer messages with the claim status when available.
 
 The browser stores the selected user ID in local storage when available. Chat transcript messages are held in the active Streamlit session.
 
 ### Claim officer
 
 - Views and searches the claim inbox.
-- Registers requests, changing status from `request` to `registered`.
+- Sees the calculated estimate and claim details for each request.
+- Registers requests, changing status from `request` to `registered`, or rejects a request directly with a required customer-facing message.
+- Adds or updates an officer message that customers can see in claim status.
 - Starts assessment. The backend runs the graph and moves the claim to `under_review` when it reaches the admin pause.
 - Views the assessment, but does not submit the final approve/reject decision.
 
@@ -78,7 +83,7 @@ The browser stores the selected user ID in local storage when available. Chat tr
 
 - Views claims in `under_review`.
 - Reviews claim details, coverage findings, risk findings, and the supervisor recommendation.
-- Records an approve or reject decision, reviewer ID, and optional note.
+- Records an approve or reject decision, reviewer ID, and required customer-facing message.
 - The final claim status becomes `approve` or `reject`.
 
 **Access control note:** the frontend separates these roles into different pages and the API enforces workflow status transitions. The current backend does not authenticate users or verify that a caller is actually a policyholder, officer, or admin. The role pages should not be treated as secure authorization boundaries.
@@ -88,9 +93,10 @@ The browser stores the selected user ID in local storage when available. Chat tr
 ```text
 request → registered → under_review → approve
                                   └──→ reject
+request ─────────────────────────────→ rejected (officer)
 ```
 
-The officer endpoint also accepts the legacy `pending` status for registration.
+The officer endpoints also accept the legacy `pending` status for registration and rejection.
 
 ## API routes
 
@@ -100,15 +106,17 @@ All routes are served by the FastAPI app. Request and response bodies are JSON. 
 | --- | --- | --- |
 | `POST` | `/auth/user` | Create or retrieve a user by `user_id`. |
 | `POST` | `/chat` | Ask a question with `user_id`, `question`, and optional `filter` (`similarity`, `keyword`, or `hybrid`). |
-| `POST` | `/register` | Submit a claim request for a registered user. Initial status is `request`. |
-| `GET` | `/get/{claim_id}` | Look up a claim by ID. |
+| `POST` | `/register` | Validate a policy number and submit a claim request. The backend generates the UUID and calculates the estimate. Initial status is `request`. |
+| `GET` | `/get/{claim_id}` | Look up a claim, estimate, current status, and saved customer-facing messages. |
 | `GET` | `/claim/all` | List all claims. |
 | `GET` | `/officer/claims` | List claims for the officer inbox. |
 | `POST` | `/officer/claim/{claim_id}/register` | Register a requested or pending claim. |
+| `POST` | `/officer/claim/{claim_id}/reject` | Reject a requested or pending claim with an officer message. |
+| `POST` | `/officer/claim/{claim_id}/message` | Save or update a customer-facing officer message. |
 | `POST` | `/process/claim/{claim_id}` | Start assessment for a registered claim or return its existing pending assessment. |
 | `GET` | `/admin/claims/pending` | List claims awaiting admin review. |
 | `GET` | `/admin/claim/{claim_id}/review` | Fetch an assessment paused for admin review. |
-| `POST` | `/admin/claim/{claim_id}` | Resume the workflow with the admin decision and save the review. |
+| `POST` | `/admin/claim/{claim_id}` | Resume the workflow with an admin decision and required reviewer message. |
 
 ### Request examples
 
@@ -133,16 +141,22 @@ Submit a claim:
 ```json
 {
   "user_id": "customer-001",
-  "claim_id": "CLAIM-001",
   "policy_number": "POLICY-5001",
   "incident_date": "2026-11-20",
   "vehicle_type": "sedan",
   "damage_type": "front_bumper",
   "severity": "moderate",
   "reported_description": "The parked vehicle was struck at the front bumper.",
-  "estimated_damage_amount": 45000,
   "assigned_team": "motor_assessment"
 }
+```
+
+The response includes the generated `claim_id` and calculated `estimated_damage_amount`. Policy numbers that do not appear in `policies.json` are rejected with a clear validation error.
+
+Save an officer message with `POST /officer/claim/{claim_id}/message`:
+
+```json
+{"officer_message": "Please provide clear photos of the damaged area."}
 ```
 
 Record an admin decision:
@@ -151,7 +165,7 @@ Record an admin decision:
 {
   "decision": "approve",
   "reviewer_id": "admin-001",
-  "reviewer_note": "Reviewed the assessment and supporting details."
+  "reviewer_message": "Approved after review of the assessment and supporting details."
 }
 ```
 

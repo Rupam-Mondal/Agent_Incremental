@@ -102,6 +102,9 @@ def render_officer():
                 ).strip()
                 if st.button("Save message", key=f"save_officer_message_{claim_id}"):
                     save_officer_message(claim_id, message)
+            if st.session_state.get("officer_message_saved") == claim_id:
+                st.success("Message saved and visible to the customer.")
+                del st.session_state.officer_message_saved
 
         workflow = workflows.get(claim_id)
         if workflow and workflow.get("status") == "pending_admin_approval":
@@ -201,6 +204,7 @@ def save_officer_message(claim_id, message):
             if item["claim_id"] == claim_id:
                 item["officer_message"] = message
                 break
+        st.session_state.officer_message_saved = claim_id
         st.rerun()
     except ApiError as error:
         st.error(str(error))
