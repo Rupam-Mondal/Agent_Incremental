@@ -20,7 +20,7 @@ def render_officer():
             st.error(str(error))
             return
 
-    claims = st.session_state.officer_claims
+    claims = list(reversed(st.session_state.officer_claims))
     workflows = st.session_state.setdefault("officer_workflows", {})
     active_count = sum(item.get("claim_status") in {"request", "pending"} for item in claims)
     assessment_count = sum(item.get("claim_status") in {"registered", "under_review"} for item in claims)

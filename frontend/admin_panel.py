@@ -21,7 +21,7 @@ def render_admin():
             st.error(str(error))
             return
 
-    claims = st.session_state.admin_claims
+    claims = list(reversed(st.session_state.admin_claims))
     workflows = st.session_state.setdefault("admin_workflows", {})
     if active:
         claim = next((item for item in claims if item["claim_id"] == active), None)
