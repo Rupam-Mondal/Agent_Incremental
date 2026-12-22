@@ -172,7 +172,8 @@ def update_claim(claim_id, route_template, spinner):
 
 
 def reject_claim(claim_id, message):
-    if not message.strip():
+    message = (message or "").strip()
+    if not message:
         st.error("Save a short customer message before rejecting this claim.")
         return
     try:
